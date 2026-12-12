@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /registrations/{userId} {
+      // A member can read their own application. Public visitors can read only approved entries.
+      allow read: if (request.auth != null && request.auth.uid == userId)
+                  || resource.data.status == 'approved';
+
+      // Every new application starts as pending. Users cannot assign themselves an approved role.
+      allow create: if request.auth != null
+                    && request.auth.uid == userId
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.status == 'pending'
+                    && request.resource.data.rulesAccepted == true
+                    && request.resource.data.name is string
+                    && request.resource.data.name.size() > 0
+                    && request.resource.data.name.size() <= 80
+                    && request.resource.data.profession is string
+                    && request.resource.data.profession.size() > 0
+                    && request.resource.data.profession.size() <= 80
+                    && request.resource.data.requestedRole in ['সদস্য', 'পরিচালক', 'সভাপতি']
+                    && (request.resource.data.bloodGroup == null
+                        || request.resource.data.bloodGroup in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']);
+
+      // Approval and role changes must be performed by a trusted administrator,
+      // not by a public client. Use Firebase Console or a secured admin backend.
+      allow update, delete: if false;
+    }
+  }
+}
