@@ -1,12 +1,15 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /registrations/{userId} {
-      // A member can read their own application. Public visitors can read only approved entries.
-      allow read: if (request.auth != null && request.auth.uid == userId)
-                  || resource.data.status == 'approved';
+    function isAdmin() {
+      return request.auth != null && request.auth.token.admin == true;
+    }
 
-      // Every new application starts as pending. Users cannot assign themselves an approved role.
+    // Private application data: only the account owner and trusted admins can read it.
+    match /registrations/{userId} {
+      allow read: if (request.auth != null && request.auth.uid == userId) || isAdmin();
+
+      // All new applications must be pending. Users cannot approve themselves.
       allow create: if request.auth != null
                     && request.auth.uid == userId
                     && request.resource.data.uid == request.auth.uid
@@ -22,9 +25,13 @@ service cloud.firestore {
                     && (request.resource.data.bloodGroup == null
                         || request.resource.data.bloodGroup in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']);
 
-      // Approval and role changes must be performed by a trusted administrator,
-      // not by a public client. Use Firebase Console or a secured admin backend.
-      allow update, delete: if false;
+      allow update, delete: if isAdmin();
+    }
+
+    // Public directory contains only display-safe fields: name and approvedRole.
+    match /publicMembers/{memberId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
     }
   }
 }
