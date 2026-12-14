@@ -73,7 +73,7 @@ function friendlyError(e){
  const map={'auth/email-already-in-use':'এই ইমেইল দিয়ে আগে থেকেই অ্যাকাউন্ট আছে। লগইন করুন.','auth/invalid-email':'সঠিক ইমেইল ঠিকানা লিখুন।','auth/weak-password':'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।','auth/invalid-credential':'ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।','auth/user-not-found':'এই ইমেইলে কোনো অ্যাকাউন্ট পাওয়া যায়নি।','auth/wrong-password':'পাসওয়ার্ড সঠিক নয়।','auth/too-many-requests':'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।','auth/operation-not-allowed':'Firebase-এ Email/Password sign-in চালু করা হয়নি।'};
  return map[e.code]||'কাজটি সম্পন্ন হয়নি। Firebase Authentication ও Firestore সেটিংস পরীক্ষা করুন। ('+(e.code||'error')+')';
 }
-$('loginBtn').addEventListener('click',()=>{loginMode=!loginMode;$('formTitle').textContent=loginMode?'অ্যাকাউন্টে লগইন':'সদস্য নিবন্ধন';$('formHint').textContent=loginMode?'আপনার ইমেইল ও পাসওয়ার্ড দিয়ে প্রবেশ করুন।':'নিচের তথ্য দিয়ে অ্যাকাউন্ট তৈরি করুন।';$('submitBtn').textContent=loginMode?'লগইন করুন':'নিবন্ধন করুন';$('loginBtn').textContent=loginMode?'নতুন নিবন্ধন':'লগইন';['name','profession','blood','role','agree'].forEach(id=>$(id).closest(id==='agree'?'label':'.field').style.display=loginMode?'none':'');$('password').autocomplete=loginMode?'current-password':'new-password';say('');});
+$('loginBtn').addEventListener('click',()=>{loginMode=!loginMode;$('formTitle').textContent=loginMode?'অ্যাকাউন্টে লগইন':'সদস্য নিবন্ধন';$('formHint').textContent=loginMode?'আপনার ইমেইল ও পাসওয়ার্ড দিয়ে প্রবেশ করুন।':'নিচের তথ্য দিয়ে অ্যাকাউন্ট তৈরি করুন।';$('submitBtn').textContent=loginMode?'লগইন করুন':'নিবন্ধন করুন';$('loginBtn').textContent=loginMode?'নতুন নিবন্ধন':'লগইন';['name','profession','blood','role','agree'].forEach(id=>{const el=$(id),wrap=el.closest(id==='agree'?'label':'.field');wrap.style.display=loginMode?'none':'';el.required=!loginMode && ['name','profession','role','agree'].includes(id);});$('password').autocomplete=loginMode?'current-password':'new-password';say('');});
 form.addEventListener('submit',async e=>{
  e.preventDefault();say('');
  const email=$('email').value.trim(), password=$('password').value;
@@ -93,7 +93,7 @@ async function loadApproved(){
  const ids={পরিচালক:'directors',সভাপতি:'presidents',সদস্য:'members'};
  for(const id of Object.values(ids))$(id).innerHTML='<div class="empty">তথ্য লোড হচ্ছে…</div>';
  try{
-  const q=query(collection(db,'registrations'),where('status','==','approved'));
+  const q=query(collection(db,'publicMembers'));
   const snap=await getDocs(q), groups={পরিচালক:[],সভাপতি:[],সদস্য:[]};
   snap.forEach(d=>{const x=d.data();if(groups[x.approvedRole])groups[x.approvedRole].push(x.name);});
   Object.entries(ids).forEach(([role,id])=>{$(id).innerHTML=groups[role].length?groups[role].map(n=>'<div class="member">'+escapeHtml(n)+'</div>').join(''):'<div class="empty">এখনো যুক্ত করা হয়নি</div>';});
