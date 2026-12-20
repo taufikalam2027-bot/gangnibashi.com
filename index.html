@@ -51,56 +51,144 @@ footer{background:#0e2c26;color:#c5d6cc;padding:26px 0;text-align:center;font-si
 </main>
 <footer><div class="wrap"><strong>গাংনী বাসী.কম</strong> · একটি অরাজনৈতিক সংগঠন<br>© <span id="year"></span> Gangni Bashi. সর্বস্বত্ব সংরক্ষিত।</div></footer>
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, setDoc, collection, query, where, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
-const firebaseConfig = {
- apiKey: "AIzaSyC9sWKaDZtOSY-nt2OpQ_5CxnUOfQRoXCE",
- authDomain: "gangni-bashi.firebaseapp.com",
- projectId: "gangni-bashi",
- storageBucket: "gangni-bashi.firebasestorage.app",
- messagingSenderId: "434616711142",
- appId: "1:434616711142:web:7a65b227804e936af9c827",
- measurementId: "G-Y3FQRLL88J"
-};
-const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
-const $=id=>document.getElementById(id), form=$('registerForm'), msg=$('message');
-let loginMode=false;
-$('year').textContent=new Date().getFullYear();
-function say(text,ok=false){msg.textContent=text;msg.className='message'+(ok?' ok':'')}
-function friendlyError(e){
- const map={'auth/email-already-in-use':'এই ইমেইল দিয়ে আগে থেকেই অ্যাকাউন্ট আছে। লগইন করুন.','auth/invalid-email':'সঠিক ইমেইল ঠিকানা লিখুন।','auth/weak-password':'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।','auth/invalid-credential':'ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।','auth/user-not-found':'এই ইমেইলে কোনো অ্যাকাউন্ট পাওয়া যায়নি।','auth/wrong-password':'পাসওয়ার্ড সঠিক নয়।','auth/too-many-requests':'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।','auth/operation-not-allowed':'Firebase-এ Email/Password sign-in চালু করা হয়নি।'};
- return map[e.code]||'কাজটি সম্পন্ন হয়নি। Firebase Authentication ও Firestore সেটিংস পরীক্ষা করুন। ('+(e.code||'error')+')';
+const SUPABASE_URL = "https://qoaxdhcrrhhszcjixojr.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_59-_BlPO6-_hge-fQM3nnA_ixKOG9aZ";
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+const $ = id => document.getElementById(id);
+const form = $("registerForm"), msg = $("message");
+let loginMode = false;
+$("year").textContent = new Date().getFullYear();
+
+function say(text, ok=false) {
+  msg.textContent = text;
+  msg.className = "message" + (ok ? " ok" : "");
 }
-$('loginBtn').addEventListener('click',()=>{loginMode=!loginMode;$('formTitle').textContent=loginMode?'অ্যাকাউন্টে লগইন':'সদস্য নিবন্ধন';$('formHint').textContent=loginMode?'আপনার ইমেইল ও পাসওয়ার্ড দিয়ে প্রবেশ করুন।':'নিচের তথ্য দিয়ে অ্যাকাউন্ট তৈরি করুন।';$('submitBtn').textContent=loginMode?'লগইন করুন':'নিবন্ধন করুন';$('loginBtn').textContent=loginMode?'নতুন নিবন্ধন':'লগইন';['name','profession','blood','role','agree'].forEach(id=>{const el=$(id),wrap=el.closest(id==='agree'?'label':'.field');wrap.style.display=loginMode?'none':'';el.required=!loginMode && ['name','profession','role','agree'].includes(id);});$('password').autocomplete=loginMode?'current-password':'new-password';say('');});
-form.addEventListener('submit',async e=>{
- e.preventDefault();say('');
- const email=$('email').value.trim(), password=$('password').value;
- if(!loginMode && (!$('name').value.trim()||!$('profession').value.trim()||!$('role').value||!$('agree').checked)){say('অনুগ্রহ করে প্রয়োজনীয় সব তথ্য পূরণ করুন এবং সম্মতি দিন।');return;}
- const btn=$('submitBtn');btn.disabled=true;btn.textContent='অপেক্ষা করুন…';
- try{
-  if(loginMode){await signInWithEmailAndPassword(auth,email,password);say('সফলভাবে লগইন হয়েছে।',true);}
-  else{
-   const cred=await createUserWithEmailAndPassword(auth,email,password);
-   await setDoc(doc(db,'registrations',cred.user.uid),{uid:cred.user.uid,name:$('name').value.trim(),profession:$('profession').value.trim(),bloodGroup:$('blood').value||null,requestedRole:$('role').value,status:'pending',createdAt:serverTimestamp(),rulesAccepted:true});
-   say('নিবন্ধন সফল হয়েছে। আপনার আবেদন কর্তৃপক্ষের অনুমোদনের অপেক্ষায় আছে।',true);form.reset();
-  }
- }catch(err){say(friendlyError(err));}
- finally{btn.disabled=false;btn.textContent=loginMode?'লগইন করুন':'নিবন্ধন করুন';}
+function friendlyError(error) {
+  const message = error?.message || "";
+  if (message.includes("Invalid login credentials")) return "ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।";
+  if (message.includes("Email not confirmed")) return "আপনার ইমেইলটি আগে যাচাই করুন, তারপর লগইন করুন।";
+  if (message.includes("User already registered")) return "এই ইমেইল দিয়ে আগে থেকেই অ্যাকাউন্ট আছে। লগইন করুন।";
+  if (message.includes("Password should be")) return "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।";
+  if (message.includes("row-level security")) return "ডেটাবেসের নিরাপত্তা নীতি ঠিকমতো সেট করা হয়নি। কর্তৃপক্ষকে SQL সেটআপ করতে বলুন।";
+  return "কাজটি সম্পন্ন হয়নি। Supabase সেটআপ পরীক্ষা করুন। (" + message + ")";
+}
+
+$("loginBtn").addEventListener("click", () => {
+  loginMode = !loginMode;
+  $("formTitle").textContent = loginMode ? "অ্যাকাউন্টে লগইন" : "সদস্য নিবন্ধন";
+  $("formHint").textContent = loginMode ? "আপনার ইমেইল ও পাসওয়ার্ড দিয়ে প্রবেশ করুন।" : "নিচের তথ্য দিয়ে অ্যাকাউন্ট তৈরি করুন।";
+  $("submitBtn").textContent = loginMode ? "লগইন করুন" : "নিবন্ধন করুন";
+  $("loginBtn").textContent = loginMode ? "নতুন নিবন্ধন" : "লগইন";
+  ["name","profession","blood","role","agree"].forEach(id => {
+    const el = $(id);
+    const wrapper = el.closest(id === "agree" ? "label" : ".field");
+    wrapper.style.display = loginMode ? "none" : "";
+    el.required = !loginMode && ["name","profession","role","agree"].includes(id);
+  });
+  $("password").autocomplete = loginMode ? "current-password" : "new-password";
+  say("");
 });
-async function loadApproved(){
- const ids={পরিচালক:'directors',সভাপতি:'presidents',সদস্য:'members'};
- for(const id of Object.values(ids))$(id).innerHTML='<div class="empty">তথ্য লোড হচ্ছে…</div>';
- try{
-  const q=query(collection(db,'publicMembers'));
-  const snap=await getDocs(q), groups={পরিচালক:[],সভাপতি:[],সদস্য:[]};
-  snap.forEach(d=>{const x=d.data();if(groups[x.approvedRole])groups[x.approvedRole].push(x.name);});
-  Object.entries(ids).forEach(([role,id])=>{$(id).innerHTML=groups[role].length?groups[role].map(n=>'<div class="member">'+escapeHtml(n)+'</div>').join(''):'<div class="empty">এখনো যুক্ত করা হয়নি</div>';});
- }catch(e){Object.values(ids).forEach(id=>$(id).innerHTML='<div class="empty">সদস্য তালিকা এখনো সংযুক্ত হয়নি</div>');console.warn(e);}
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  say("");
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  if (!loginMode && (!$("name").value.trim() || !$("profession").value.trim() || !$("role").value || !$("agree").checked)) {
+    say("অনুগ্রহ করে প্রয়োজনীয় সব তথ্য পূরণ করুন এবং সম্মতি দিন।");
+    return;
+  }
+  const button = $("submitBtn");
+  button.disabled = true;
+  button.textContent = "অপেক্ষা করুন…";
+  try {
+    if (loginMode) {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      await showAccountStatus();
+    } else {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: {
+          name: $("name").value.trim(),
+          profession: $("profession").value.trim(),
+          blood_group: $("blood").value || null,
+          requested_role: $("role").value,
+          rules_accepted: true
+        }}
+      });
+      if (error) throw error;
+      if (data.session) {
+        say("নিবন্ধন সফল হয়েছে। আপনার আবেদন কর্তৃপক্ষের অনুমোদনের অপেক্ষায় আছে।", true);
+      } else {
+        say("নিবন্ধন সফল হয়েছে। ইমেইলে পাঠানো যাচাইকরণ লিংকে ক্লিক করে তারপর লগইন করুন।", true);
+      }
+      form.reset();
+    }
+  } catch (error) {
+    say(friendlyError(error));
+  } finally {
+    button.disabled = false;
+    button.textContent = loginMode ? "লগইন করুন" : "নিবন্ধন করুন";
+  }
+});
+
+async function showAccountStatus() {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+  const { data, error } = await supabase.from("profiles")
+    .select("status, requested_role, approved_role")
+    .eq("id", user.id).maybeSingle();
+  if (error) {
+    say("লগইন হয়েছে, তবে আবেদনের অবস্থা এখন লোড করা যায়নি।", true);
+    return;
+  }
+  if (data?.status === "approved") {
+    say("আপনার অ্যাকাউন্ট অনুমোদিত হয়েছে। অনুমোদিত পদবি: " + (data.approved_role || data.requested_role), true);
+  } else if (data?.status === "rejected") {
+    say("আপনার আবেদনটি অনুমোদিত হয়নি। বিস্তারিত জানতে কর্তৃপক্ষের সঙ্গে যোগাযোগ করুন।");
+  } else {
+    say("সফলভাবে লগইন হয়েছে। আপনার আবেদন এখনো অনুমোদনের অপেক্ষায় আছে।", true);
+  }
 }
-function escapeHtml(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-onAuthStateChanged(auth,user=>{if(user){say('আপনি লগইন করেছেন। আবেদন অনুমোদনের অপেক্ষায় থাকলে তালিকায় নাম দেখা যাবে না।',true);} });
+
+async function loadApproved() {
+  const ids = { পরিচালক: "directors", সভাপতি: "presidents", সদস্য: "members" };
+  Object.values(ids).forEach(id => $(id).innerHTML = '<div class="empty">তথ্য লোড হচ্ছে…</div>');
+  try {
+    const { data, error } = await supabase.from("public_members")
+      .select("name, approved_role").order("name", { ascending: true });
+    if (error) throw error;
+    const groups = { পরিচালক: [], সভাপতি: [], সদস্য: [] };
+    (data || []).forEach(row => {
+      if (groups[row.approved_role]) groups[row.approved_role].push(row.name);
+    });
+    Object.entries(ids).forEach(([role, id]) => {
+      $(id).innerHTML = groups[role].length
+        ? groups[role].map(name => '<div class="member">' + escapeHtml(name) + '</div>').join("")
+        : '<div class="empty">এখনো যুক্ত করা হয়নি</div>';
+    });
+  } catch (error) {
+    Object.values(ids).forEach(id => $(id).innerHTML = '<div class="empty">সদস্য তালিকা এখনো সংযুক্ত হয়নি</div>');
+    console.warn("Public member list:", error.message);
+  }
+}
+
+function escapeHtml(value) {
+  return String(value || "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  })[char]);
+}
+
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === "SIGNED_IN" && session?.user) {
+    showAccountStatus();
+  }
+});
 loadApproved();
 </script>
 </body></html>
